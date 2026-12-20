@@ -17,15 +17,17 @@ router.post("/admin/users/generate", isAdmin, async (req, res) => {
 
   try {
     const passwordHash = await bcrypt.hash(crypto.randomBytes(18).toString("base64url"), 10);
-    const firstNames = ["Alex", "Taylor", "Jordan", "Casey", "Morgan", "Riley", "Jamie", "Avery"];
-    const lastNames = ["River", "Parker", "Quinn", "Reese", "Sky", "Rowan", "Blake", "Sage"];
+    const firstNames = ["Olivia", "Liam", "Emma", "Noah", "Ava", "Ethan", "Sophia", "Mason", "Isabella", "Lucas", "Mia", "Logan", "Amelia", "James", "Harper", "Benjamin", "Evelyn", "Henry", "Abigail", "Alexander", "Emily", "Daniel", "Ella", "Matthew", "Grace", "David", "Chloe", "Joseph", "Lily", "Samuel"];
+    const lastNames = ["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez", "Hernandez", "Lopez", "Gonzalez", "Wilson", "Anderson", "Thomas", "Taylor", "Moore", "Jackson", "Martin", "Lee", "Perez", "Thompson", "White", "Harris", "Sanchez", "Clark", "Ramirez", "Lewis", "Robinson"];
     const users = Array.from({ length: amount }, () => {
-      const username = `test_${crypto.randomBytes(8).toString("hex")}`;
+      const firstName = firstNames[crypto.randomInt(firstNames.length)];
+      const lastName = lastNames[crypto.randomInt(lastNames.length)];
+      const username = `${firstName.toLowerCase()}${lastName.toLowerCase()}${crypto.randomInt(1000, 10000)}`;
       return {
         username,
-        name: firstNames[crypto.randomInt(firstNames.length)],
-        lname: lastNames[crypto.randomInt(lastNames.length)],
-        email: `${username}@example.test`,
+        name: firstName,
+        lname: lastName,
+        email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}${crypto.randomInt(1000, 10000)}@gmail.com`,
         password: passwordHash,
         isVerified: false,
       };
