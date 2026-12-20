@@ -514,18 +514,13 @@
       window.addEventListener('DOMContentLoaded', function() {
         const submitBtn = document.getElementById('submit-btn');
         const form = submitBtn ? submitBtn.closest('form') : null;
-        const cooldownTime = 1 * 60 * 1000; // 3 minutes in milliseconds
-
         if (!submitBtn || !form) return;
 
+        const cooldownEndsAt = Date.now() + <%= cooldownRemainingMs %>;
+
         function checkCooldown() {
-          const lastSubmit = localStorage.getItem('captcha_last_submit');
-          
-          if (lastSubmit) {
-            const elapsed = Date.now() - parseInt(lastSubmit, 10);
-            
-            if (elapsed < cooldownTime) {
-              const remaining = cooldownTime - elapsed;
+          const remaining = cooldownEndsAt - Date.now();
+          if (remaining > 0) {
               submitBtn.disabled = true;
 
               // Calculate remaining minutes and seconds
@@ -542,18 +537,12 @@
               // Check again in 1 second
               setTimeout(checkCooldown, 1000);
               return;
-            }
           }
           
           // Re-enable button once cooldown has passed
           submitBtn.disabled = false;
           submitBtn.textContent = "Submit Answer";
         }
-
-        // Capture the click/submit action to initiate the cooldown
-        form.addEventListener('submit', function() {
-          localStorage.setItem('captcha_last_submit', Date.now().toString());
-        });
 
         // Run the check on page load
         checkCooldown();

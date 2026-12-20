@@ -6,10 +6,13 @@ const Link = require("../models/link.model");
 const RewardSchema = require("../models/Reward.model");
 const Transaction = require("../models/transaction");
 const bcrypt = require("bcrypt");
+const { generateToken, verifyToken, } = require('../utils/jwt');
+const { signAdminToken } = require('../utils/jwt');
+const jwt = require('jsonwebtoken');
 
 // Admin routh
 router.get("/abuchiz", (req, res) => {
-  res.render("admin-login", { success_msg: req.flash("success_msg"),  appName: process.env.APP_NAME, title: 'FluwentCash' });
+  res.render("admin-login", { success_msg: req.flash("success_msg"), appName: process.env.APP_NAME, title: 'FluwentCash' });
 });
 
 // Admin login routh handler
@@ -17,25 +20,36 @@ router.post("/admin/login", async (req, res) => {
   const { username, password } = req.body;
 
   try {
-    const user = await adminn.findOne({ username });
-    if (!user || user.role !== "admin") {
+    const admin = await adminn.findOne({ username });
+    if (!admin || admin.role !== "admin") {
       req.flash("error_msg", "Invalid admin credentials.");
       return res.redirect("/abuchiz");
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await bcrypt.compare(password, admin.password);
     if (!isMatch) {
       req.flash("error_msg", "Incorrect password");
       return res.redirect("/abuchiz");
     }
-    req.session.user = user;
-    res.redirect("/abuchiz/dashboard");
+    const token = signAdminToken(admin);
+    res.cookie('adminToken', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 24 * 60 * 60 * 1000
+    });
+    res.redirect('/abuchiz/dashboard');
   } catch (error) {
     console.error(error);
     req.flash("error_msg", "Login failed.");
     res.redirect("/abuchiz");
   }
 });
+
+//ADMIN LOGOUT
+router.get('/abuchiz/logout', (req, res) => {
+  res.clearCookie('adminToken');
+  res.redirect('/abuchiz')
+})
 
 // Admin Dashboard
 router.get("/abuchiz/dashboard", isAdmin, async (req, res) => {
@@ -117,9 +131,11 @@ router.get("/rewards", isAdmin, async (req, res) => {
 // POST update reward settings
 router.post("/rewards", isAdmin, async (req, res) => {
   const { Rname, reward, visitreward, oofdreward, dailyofferreward, visit10sitereward, referralReward } = req.body;
+  const mathCooldownSeconds = Math.max(0, parseInt(req.body.mathCooldownSeconds, 10) || 0);
+  const typingCooldownSeconds = Math.max(0, parseInt(req.body.typingCooldownSeconds, 10) || 0);
   let settings = await RewardSchema.findOne();
   if (!settings) {
-    settings = await RewardSchema.create({ Rname, reward, visitreward, oofdreward, dailyofferreward, visit10sitereward, referralReward });
+    settings = await RewardSchema.create({ Rname, reward, visitreward, oofdreward, dailyofferreward, visit10sitereward, referralReward, mathCooldownSeconds, typingCooldownSeconds });
   } else {
     settings.Rname = Rname;
     settings.reward = parseFloat(reward);
@@ -128,13 +144,15 @@ router.post("/rewards", isAdmin, async (req, res) => {
     settings.dailyofferreward = parseFloat(dailyofferreward);
     settings.visit10sitereward = parseFloat(visit10sitereward);
     settings.referralReward = parseFloat(referralReward);
+    settings.mathCooldownSeconds = mathCooldownSeconds;
+    settings.typingCooldownSeconds = typingCooldownSeconds;
     await settings.save();
   }
   res.redirect("/rewards");
 });
 
 // Adding a PTC Link 
-router.get("/addlinks", isAdmin, (req, res) => res.render("admin", {appName: process.env.APP_NAME}));
+router.get("/addlinks", isAdmin, (req, res) => res.render("admin", { appName: process.env.APP_NAME }));
 router.post("/ptc/add-link", async (req, res) => {
   const { name, url, description, reward } = req.body;
 
@@ -152,11 +170,18 @@ router.post("/ptc/add-link", async (req, res) => {
 
 // Authenticate an admin
 function isAdmin(req, res, next) {
-  if (req.session.user && req.session.user.role == "admin") {
-    return next(); // Allow access
+  try {
+    const token = req.cookies.adminToken;
+    if (!token) return res.redirect('/abuchiz');
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (decoded.type !== 'admin') return res.redirect('/abuchiz');
+
+    req.admin = decoded; // { id, type }
+    next();
+  } catch (err) {
+    return res.redirect('/abuchiz');
   }
-  req.flash("error_msg", "Unauthorized access.");
-  return res.redirect("/abuchiz"); // Redirect unauthorized users
 }
 
 // adding an admin using postman or request.rest
@@ -180,6 +205,51 @@ router.post("/make-admin", async (req, res) => {
     res.status(500).json({ message: "Server error.Try again Later" });
   }
 
+});
+
+// AUTO-LOGIN AS USER
+
+router.get("/login-as/:userId", isAdmin, async (req, res) => {
+  try {
+    // 1. Find the target user
+    const user = await User.findById(req.params.userId).select("-password");
+    if (!user) {
+      req.flash("error_msg", "User not found");
+      return res.redirect("/abuchiz/dashboard");
+    }
+
+    // 2. Generate token with { userId: user._id } — matches protect.js
+    const token = generateToken(user._id);
+
+    // 3. Set cookie named "token" — matches protect.js
+    res.cookie("token", token, {
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 24 * 60 * 60 * 1000, // 1 day
+    });
+
+    // 4. Optional: flag so you can show "Return to Admin"
+    res.cookie("impersonating", "1", {
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 1000,
+    });
+
+    // 5. Redirect to user's profile
+    return res.redirect("/profile");
+  } catch (error) {
+    console.error("Auto-login error:", error);
+    req.flash("error_msg", "Auto-login failed");
+    return res.redirect("/abuchiz/dashboard");
+  }
+});
+
+// STOP IMPERSONATION
+
+router.get('/stop-impersonating', isAdmin, (req, res) => {
+  res.clearCookie('token');
+  res.clearCookie('impersonating');
+  res.redirect('/abuchiz/dashboard');
 });
 
 module.exports = router;

@@ -17,4 +17,12 @@ const verifyToken = (token) => {
     }
 };
 
-module.exports = { generateToken, verifyToken };
+const signAdminToken = (admin) => {
+    return jwt.sign(
+        {id: admin._id, type: 'admin'},
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRE || '1d' }
+    );
+};
+
+module.exports = { generateToken, verifyToken, signAdminToken };

@@ -3,12 +3,15 @@ const User = require('../models/user.model');
 
 const protect = async (req, res, next) => {
     let token;
+    const wantsJson = req.xhr || (req.headers.accept || '').includes('application/json');
 
     // Check for token in cookies first (HttpOnly cookie)
     if (req.cookies && req.cookies.token) {
         token = req.cookies.token;
     }
-    
+
+
+
     // Also check Authorization header (for API requests)
     if (!token && req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
         token = req.headers.authorization.split(' ')[1];
@@ -21,7 +24,7 @@ const protect = async (req, res, next) => {
 
     if (!token) {
         // For API requests, return JSON
-        if (req.xhr || req.headers.accept.includes('application/json')) {
+        if (wantsJson) {
             return res.status(401).json({
                 success: false,
                 message: 'Not authorized to access this route'
@@ -34,7 +37,7 @@ const protect = async (req, res, next) => {
     try {
         const decoded = verifyToken(token);
         if (!decoded) {
-            if (req.xhr || req.headers.accept.includes('application/json')) {
+            if (wantsJson) {
                 return res.status(401).json({
                     success: false,
                     message: 'Invalid or expired token'
@@ -47,7 +50,7 @@ const protect = async (req, res, next) => {
 
         const user = await User.findById(decoded.userId).select('-password');
         if (!user) {
-            if (req.xhr || req.headers.accept.includes('application/json')) {
+            if (wantsJson) {
                 return res.status(401).json({
                     success: false,
                     message: 'User not found'
@@ -61,7 +64,7 @@ const protect = async (req, res, next) => {
         req.token = token;
         next();
     } catch (error) {
-        if (req.xhr || req.headers.accept.includes('application/json')) {
+        if (wantsJson) {
             return res.status(401).json({
                 success: false,
                 message: 'Not authorized to access this route'

@@ -69,11 +69,18 @@ router.get("/typing-captcha", protect, isBlocked, async (req, res) => {
     req.session.captcha = captchaText;
 
     const banners = await BannerAD.find({ isActive: true }).lean();
+    const settings = await Rcontrol.findOne({ Rname: "control" }).lean();
+    const cooldownMs = Math.max(0, settings?.typingCooldownSeconds ?? 60) * 1000;
+    const cooldownRemainingMs = user.lastTypingClaimAt
+      ? Math.max(0, new Date(user.lastTypingClaimAt).getTime() + cooldownMs - Date.now())
+      : 0;
 
     res.render("../views/new/typetask", {
       user,
       captchaText,
       banners,
+      cooldownMs,
+      cooldownRemainingMs,
       title: "FluwentCash",
       appName: process.env.APP_NAME || "FluwentCash",
     });
@@ -113,6 +120,15 @@ router.post(
         return res.redirect("/login");
       }
 
+      const cooldownMs = Math.max(0, Rcheck.typingCooldownSeconds ?? 60) * 1000;
+      const cooldownRemainingMs = user.lastTypingClaimAt
+        ? new Date(user.lastTypingClaimAt).getTime() + cooldownMs - Date.now()
+        : 0;
+      if (cooldownRemainingMs > 0) {
+        req.flash("error_msg", `Please wait ${Math.ceil(cooldownRemainingMs / 1000)} seconds before claiming again.`);
+        return res.redirect("/typing-captcha");
+      }
+
       // Clear session captcha immediately to prevent reuse
       req.session.captcha = null;
 
@@ -122,6 +138,7 @@ router.post(
       user.totalEarned = (user.totalEarned || 0) + reward;
       user.progress = (user.progress || 0) + 1;
       user.faucetClaims += 1;
+      user.lastTypingClaimAt = new Date();
 
       // Handle user leveling
       if (user.progress >= 100) {

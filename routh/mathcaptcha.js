@@ -61,6 +61,11 @@ router.get("/math", protect, isBlocked, async (req, res) => {
   try {
     const user = await User.findById(req.user._id).lean();
     const banners = await BannerAD.find({ isActive: true });
+    const settings = await Rcontrol.findOne({ Rname: "control" }).lean();
+    const cooldownMs = Math.max(0, settings?.mathCooldownSeconds ?? 60) * 1000;
+    const cooldownRemainingMs = user.lastMathClaimAt
+      ? Math.max(0, new Date(user.lastMathClaimAt).getTime() + cooldownMs - Date.now())
+      : 0;
 
     const a = Math.floor(Math.random() * 10);
     const b = Math.floor(Math.random() * 10);
@@ -71,6 +76,8 @@ router.get("/math", protect, isBlocked, async (req, res) => {
       a,
       b,
       captchaToken,
+      cooldownMs,
+      cooldownRemainingMs,
       hcaptchaSiteKey: process.env.HCAPTCHA_SITE_KEY, // Pass site key to view
       banners,
       appName: process.env.APP_NAME,
@@ -114,11 +121,21 @@ router.post("/solve-captcha", protect, isBlocked, async (req, res) => {
       return res.redirect("/login");
     }
 
+    const cooldownMs = Math.max(0, Rcheck.mathCooldownSeconds ?? 60) * 1000;
+    const cooldownRemainingMs = user.lastMathClaimAt
+      ? new Date(user.lastMathClaimAt).getTime() + cooldownMs - Date.now()
+      : 0;
+    if (cooldownRemainingMs > 0) {
+      req.flash("error_msg", `Please wait ${Math.ceil(cooldownRemainingMs / 1000)} seconds before claiming again.`);
+      return res.redirect("/math");
+    }
+
     const reward = Rcheck.reward;
     user.balance += reward;
     user.progress += 1;
     user.faucetClaims += 1;
     user.totalEarned += reward;
+    user.lastMathClaimAt = new Date();
 
     if (user.progress >= 100) {
       user.level += 1;

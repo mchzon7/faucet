@@ -20,6 +20,7 @@ const verified = require("./controllers/senduserOTP");
 const FBsubmit = require("./routh/FacebookID");
 const Admin = require("./Admin/admin");
 const Getusers = require("./Admin/getallusers");
+const ManageUsers = require("./Admin/manageusers");
 const methodOverride = require("method-override");
 const getalltrx = require("./Admin/getalltrx");
 const SendMailtoUsers = require("./Admin/Sendmail");
@@ -37,13 +38,14 @@ const cookieParser = require('cookie-parser');
 const Rcontest = require("./routes/ReferralContest");
 const surveyRoutes = require('./routes/surveyRoutes');
 const postbackRoutes = require('./routes/postbackRoutes');
+const { protect } = require('./middleware/auth');
 
 
 
 const app = express();
 const PORT = 8000;
 app.use(express.json());
-app.use(express.urlencoded({extended:true}));
+app.use(express.urlencoded({ extended: true }));
 
 
 
@@ -51,16 +53,16 @@ app.use(express.urlencoded({extended:true}));
 app.use(methodOverride("_method"));
 app.set("view engine", "ejs");
 app.use(express.static(path.join(__dirname, "public")));
-app.use(bodyParser.urlencoded({extended: true}));
+app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(bodyParser.json());
 app.use(
-    session({
-        secret: "faucet-secret",
-        resave: false,
-        saveUninitialized: false,
-        cookie: { maxAge: 1000 * 60 * 60 * 24, secure: process.env.NODE_ENV === 'production' } // 1 day
-    })
+  session({
+    secret: "faucet-secret",
+    resave: false,
+    saveUninitialized: false,
+    cookie: { maxAge: 1000 * 60 * 60 * 24, secure: process.env.NODE_ENV === 'production' } // 1 day
+  })
 );
 app.use(cors({
   origin: ['https://fluwentcash.online', 'https://www.fluwentcash.online'], // Replace with your frontend URL
@@ -68,6 +70,33 @@ app.use(cors({
 }));
 
 
+// View helpers — expose auth state to all templates
+const jwt = require('jsonwebtoken');
+app.use((req, res, next) => {
+  res.locals.currentUser = null;
+  res.locals.isAdmin = false;
+  res.locals.isImpersonating = !!req.cookies.impersonating;
+
+  // Try parse user token
+  if (req.cookies.token) {
+    try {
+      const decoded = jwt.verify(req.cookies.token, process.env.JWT_SECRET);
+      // User tokens created by utils/jwt.js carry `userId`; admin tokens
+      // carry `id` and `type: 'admin'`.
+      if (decoded.userId) res.locals.currentUser = { id: decoded.userId };
+    } catch (_) { }
+  }
+
+  // Try parse admin token
+  if (req.cookies.adminToken) {
+    try {
+      const decoded = jwt.verify(req.cookies.adminToken, process.env.JWT_SECRET);
+      if (decoded.type === 'admin') res.locals.isAdmin = true;
+    } catch (_) { }
+  }
+
+  next();
+});
 
 
 // Middleware for flash
@@ -75,18 +104,18 @@ app.use(flash());
 
 // Make flash message available
 app.use((req, res, next) => {
-    res.locals.success_msg = req.flash("success_msg");
-    res.locals.error_msg = req.flash("error_msg");
-    next();
+  res.locals.success_msg = req.flash("success_msg");
+  res.locals.error_msg = req.flash("error_msg");
+  next();
 });
 
 mongoose.connect(process.env.MANGODB,)
-.then(()=>{
+  .then(() => {
     console.log("connected to the database");
-})
-.catch((err)=>{
+  })
+  .catch((err) => {
     console.log(err);
-});
+  });
 
 app.use("/activities", activ);
 app.use("/track-link", routhptc);
@@ -103,6 +132,7 @@ app.use("/", verified);
 app.use("/", FBsubmit);
 app.use("/", Admin);
 app.use("/", Getusers);
+app.use("/", ManageUsers);
 app.use("/", getalltrx);
 app.use("/", SendMailtoUsers);
 app.use("/", Admintaskget);
@@ -119,4 +149,5 @@ app.use('/', surveyRoutes);
 app.use('/api/cpx', postbackRoutes);
 
 
-app.listen(PORT, ()=> console.log(`server is running at http://localhost${PORT}`));
+
+app.listen(PORT, () => console.log(`server is running at http://localhost${PORT}`));

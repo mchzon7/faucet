@@ -448,36 +448,24 @@
     <script>
  window.addEventListener('DOMContentLoaded', function() {
     const submitBtn = document.getElementById('submit-mth');
-    const form = submitBtn ? submitBtn.closest('form') : null;
-    const cooldownTime = 1 * 60 * 1000; // 1 minute in milliseconds
-    if (!submitBtn || !form) return;
+    if (!submitBtn) return;
+
+    const cooldownMs = <%= cooldownMs %>;
+    const cooldownEndsAt = Date.now() + <%= cooldownRemainingMs %>;
     function checkCooldown() {
-      const lastSubmit = localStorage.getItem('captcha_last_submit');
-      
-      if (lastSubmit) {
-        const elapsed = Date.now() - parseInt(lastSubmit, 10);
-        
-        if (elapsed < cooldownTime) {
-          const remaining = cooldownTime - elapsed;
-          submitBtn.disabled = true;
-          const secondsLeft = Math.ceil(remaining / 1000);
-          const minutes = Math.floor(secondsLeft / 60);
-          const seconds = secondsLeft % 60;
-          
-          const formattedSeconds = seconds < 10 ? '0' + seconds : seconds;
-          
-          submitBtn.textContent = `Wait ${minutes}:${formattedSeconds}`;
-          setTimeout(checkCooldown, 1000);
-          return;
-        }
+      const remaining = cooldownEndsAt - Date.now();
+      if (remaining > 0) {
+        const secondsLeft = Math.ceil(remaining / 1000);
+        const minutes = Math.floor(secondsLeft / 60);
+        const seconds = String(secondsLeft % 60).padStart(2, '0');
+        submitBtn.disabled = true;
+        submitBtn.textContent = `Wait ${minutes}:${seconds}`;
+        setTimeout(checkCooldown, 1000);
+      } else {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Answer';
       }
-      
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Submit Answer";
     }
-    form.addEventListener('submit', function() {
-      localStorage.setItem('captcha_last_submit', Date.now().toString());
-    });
     checkCooldown();
  });
 </script>

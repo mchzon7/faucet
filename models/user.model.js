@@ -86,6 +86,9 @@ const userSchema = new mongoose.Schema({
 
     faucetClaims: {type: Number, default: 0},
 
+    lastMathClaimAt: { type: Date, default: null },
+    lastTypingClaimAt: { type: Date, default: null },
+
     totalRefEarned: {type: Number, default: 0},
 
     totalActivity: {type: Number, default: 0},

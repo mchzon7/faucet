@@ -1,7 +1,16 @@
+const jwt = require('jsonwebtoken');
+// Authenticate an admin
 module.exports = (req, res, next) => {
-    if (req.session.user && req.session.user.role == "admin") {
-      return next(); // Allow access
-    }
-    req.flash("error_msg", "Unauthorized access.");
-    return res.redirect("/abuchiz"); // Redirect unauthorized users
+  try {
+    const token = req.cookies.adminToken;
+    if (!token) return res.redirect('/abuchiz');
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (decoded.type !== 'admin') return res.redirect('/abuchiz');
+
+    req.admin = decoded; // { id, type }
+    next();
+  } catch (err) {
+    return res.redirect('/abuchiz');
+  }
 }

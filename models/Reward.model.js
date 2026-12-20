@@ -8,6 +8,8 @@ const rewardSchema = new mongoose.Schema({
     dailyofferreward: {type: Number, Default: 0},
     visit10sitereward: {type: Number, Default: 0},
     referralReward: {type: Number, Default: 0},
+    mathCooldownSeconds: { type: Number, default: 60, min: 0 },
+    typingCooldownSeconds: { type: Number, default: 60, min: 0 },
 },
 {
     timestamps: true
