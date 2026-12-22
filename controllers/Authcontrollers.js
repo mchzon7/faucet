@@ -1,6 +1,7 @@
 require("dotenv").config();
 const express = require("express");
 const bcrypt = require("bcrypt");
+const { getClientIp, isVpnOrProxy } = require('../utils/ipRisk');
 const { generateToken } = require('../utils/jwt');
 const homeController = require('../controllers/homeController');
 const blogController = require('../controllers/blogController');
@@ -8,7 +9,6 @@ const User = require("../models/user.model");
 const transpoter = require("./nodemailer");
 const crypto = require("crypto");
 const router = express.Router();
-const axios = require("axios");
 const { Resend } = require("resend");
 
 
@@ -19,25 +19,6 @@ router.get('/blog', blogController.getBlogIndex);
 router.get('/refresh', (req, res) => {
     res.render('../views/new/refreshpage');
 });
-
-// Helper function to check if an IP is a VPN/Proxy
-async function isVpnOrProxy(ip) {
-  // If running locally for testing, skip the check
-  if (ip === "::1" || ip === "127.0.0.1" || !ip) return false;
-
-  try {
-    // Using ip-api.com (Free tier allows 45 requests/min. For production, consider premium or proxycheck.io)
-    const response = await axios.get(`http://ip-api.com/json/${ip}?fields=status,proxy,hosting,query`);
-    if (response.data && response.data.status === "success") {
-      // If the IP is flagged as a proxy, VPN, or data center hosting provider
-      return response.data.proxy === true || response.data.hosting === true;
-    }
-    return false;
-  } catch (error) {
-    console.error("VPN Check Error:", error.message);
-    return false; // Fallback to let user proceed if API fails
-  }
-}
 
 router.get("/register", (req, res) => {
     if(req.session.user){
@@ -159,6 +140,16 @@ router.post('/login', async (req, res) => {
         if (!isMatch) {
             req.flash('error_msg', 'Incorecet password');
             return res.redirect('/login')
+        }
+
+        // Block known VPN, proxy, or Tor exit IPs. Allow login if the lookup service is unavailable.
+        try {
+            if (await isVpnOrProxy(getClientIp(req))) {
+                req.flash('error_msg', 'Please disable your VPN or proxy and try again.');
+                return res.redirect('/login');
+            }
+        } catch (lookupError) {
+            console.error('VPN/proxy lookup unavailable:', lookupError.message);
         }
 
         // Generate JWT token
