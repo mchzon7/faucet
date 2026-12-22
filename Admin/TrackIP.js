@@ -140,14 +140,4 @@ router.get("/reward-task", protect, async (req, res) => {
   }
 });
 
-// Get recent IP logs (Admin)
-router.get("/admin/ip-logs", isAdmin, async (req, res) => {
-  try {
-    const logs = await TrackIP.find().populate("userId", "email");
-    res.render("admin-ip-logs", { logs, appName: process.env.APP_NAME });
-  } catch (err) {
-    res.status(500).send("Server Error: " + err.message);
-  }
-});
-
 module.exports = router;

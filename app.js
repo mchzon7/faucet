@@ -27,6 +27,8 @@ const SendMailtoUsers = require("./Admin/Sendmail");
 const Admintaskget = require("./Admin/Admintaskget");
 const getlinks = require("./Admin/GetLinks");
 const TrackIP = require("./Admin/TrackIP");
+const siteTracking = require("./routes/siteTracking");
+const resetPassword = require("./Admin/resetPassword");
 const BannerAD = require("./Admin/BannerAds");
 const Visitpages = require("./routh/visitpages");
 const privacy = require("./routh/privacy");
@@ -99,6 +101,8 @@ app.use((req, res, next) => {
 });
 
 
+app.use("/", siteTracking);
+
 // Middleware for flash
 app.use(flash());
 
@@ -138,6 +142,7 @@ app.use("/", SendMailtoUsers);
 app.use("/", Admintaskget);
 app.use("/", getlinks);
 app.use("/", TrackIP);
+app.use("/", resetPassword);
 app.use("/", BannerAD);
 app.use("/", Visitpages);
 app.use("/", privacy);

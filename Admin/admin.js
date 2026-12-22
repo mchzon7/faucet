@@ -62,6 +62,8 @@ router.get("/abuchiz/dashboard", isAdmin, async (req, res) => {
     activeSince.setDate(activeSince.getDate() - 7);
     const activeUsers = await User.countDocuments({ lastLogin: { $gte: activeSince } });
     const blockedUsers = await User.countDocuments({ isBlocked: true });
+    const onlineSince = new Date(Date.now() - 5 * 60 * 1000);
+    const onlineUsers = await User.countDocuments({ lastSeenAt: { $gte: onlineSince } });
     const totalEarnings = await User.aggregate([
       { $group: { _id: null, total: { $sum: "$balance" } } }
     ]);
@@ -74,6 +76,7 @@ router.get("/abuchiz/dashboard", isAdmin, async (req, res) => {
     res.render("typingCaptcha", {
       totalUsers,
       activeUsers,
+      onlineUsers,
       transactions,
       currentPage: page,
       totalPages: Math.ceil(transactions / limit),

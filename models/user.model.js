@@ -36,6 +36,8 @@ const userSchema = new mongoose.Schema({
 
     isVerified:{type: Boolean, default: false},
 
+    lastSeenAt: { type: Date, default: null, index: true },
+
     isBlocked:{type: Boolean, default: false},
 
     password: {
